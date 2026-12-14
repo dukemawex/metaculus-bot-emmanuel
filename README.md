@@ -274,3 +274,38 @@ This project builds on the [`forecasting-tools`](https://github.com/Metaculus/fo
 - **Formatting:** Ruff, 120-character line length.
 - **Type checking:** basedpyright, standard mode, kept at zero errors.
 - **Testing:** Pytest with `pytest-asyncio`.
+
+## Laertes-style MiniBench debate bot
+
+The separate [`bot/`](bot/) package implements a critic-debate forecaster without changing the existing `metaculus_bot` production pipeline. It fetches MiniBench questions using `forecasting-tools`, builds validated Binary/Multiple Choice/Numeric forecasts, posts its debate rationale and source links as the Metaculus comment, and skips questions already forecast by the account unless updates are enabled.
+
+### Setup and run
+
+Use Python 3.12+ and `uv`. The standalone bot needs `METACULUS_TOKEN`, `NVIDIA_API_KEY`, `OPENROUTER_API_KEY`, `TAVILY_API_KEY`, and `NIMBLE_API_KEY` in `.env` or the execution environment. Copy `.env.template` and add these values; never commit credentials.
+
+```bash
+uv sync --dev
+uv run python -m bot.main --mode tournament --dry-run
+uv run python -m bot.main --mode tournament
+uv run python -m bot.main --mode test_questions --dry-run \
+  --question-url https://www.metaculus.com/questions/<id>/
+uv run python -m bot.main --mode backtest
+```
+
+`--dry-run` prevents Metaculus submissions but still makes real model and search calls, so it can spend provider credits. `backtest` uses resolved questions and is not a no-network test: it runs live forecasters and searches. Search results are filtered to publication dates before the question's open date when the source supplies a date, but historical web search can still leak later information; interpret scores cautiously. Backtest reports Brier and log scores for initial forecaster estimates, one debate chain, and the debate ensemble. Binary and multiple-choice scores are conventional Brier/log scores; numeric scores use a threshold-integrated CDF Brier score and a percentile-derived local log-density approximation.
+
+### Models, providers, and limits
+
+Edit [`bot/config.yaml`](bot/config.yaml) to swap or reorder models and tune chain count, rounds, daily request cap, request rates, or refinements. OpenRouter entries must use the exact `:free` model variant. At startup, the bot checks each configured model against NVIDIA's OpenAI-compatible `/v1/models` catalog and OpenRouter's `/api/v1/models` catalog, skips unavailable IDs, and fails clearly if either role has no usable model. Forecaster and critic providers must differ. Each request tries models in order, retries 429/5xx failures with exponential backoff and jitter, and records daily provider counts in `logs/request_counts.sqlite`. The scheduled workflow restores/saves this database through date-scoped GitHub Actions caches; its concurrency group serializes the runs so the daily caps persist across scheduled jobs.
+
+Tavily uses its Python SDK with advanced search and up to five results. On provider failure or fewer than two eligible results, the bot falls back to Nimble's current REST API (`POST https://api.nimbleway.com/v2/search`, Bearer authentication); thin Tavily results are enriched with Nimble's `POST https://api.nimbleway.com/v2/extract` endpoint. Nimble endpoint, authentication, and request fields follow the [Nimble Search API docs](https://docs.nimbleway.com/api-reference/search/search) and [Extract API docs](https://docs.nimbleway.com/api-reference/extract/extract). Search results are cached in SQLite by query and UTC day, shared across every chain for the run. Search calls can incur charges; confirm Tavily and Nimble account pricing and quotas before enabling the scheduled workflow.
+
+Debate transcripts (prompts, model responses, search results, forecasts, and convergence status) are saved as `logs/<question-id>.json`. They may contain public question content and provider-returned page text; review retention and access before sharing artifacts. The scheduled [Laertes workflow](.github/workflows/laertes_minibench.yaml) runs every three hours, publishes forecasts, and requires all five API secrets configured in GitHub Actions. It uploads transcript artifacts for 30 days.
+
+### Offline tests
+
+```bash
+uv run pytest tests/test_laertes_bot.py
+```
+
+This focused suite uses stubbed model/search clients and makes no live requests. The existing CI tests remain self-contained.

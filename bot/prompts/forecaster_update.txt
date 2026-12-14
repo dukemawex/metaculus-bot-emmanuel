@@ -1,0 +1,4 @@
+A reviewer critiqued your current forecast:
+{critique_json}
+
+For EACH critique point explicitly ACCEPT it (and explain its effect on your number) or REJECT it (with evidence). Verify claims with search when useful. Do not defer to the critic merely to agree, and do not stubbornly hold your number. Update only on evidence, then output your updated forecast. Respond only in the action protocol; Final response is {"action":"final","response":<forecast schema>}.

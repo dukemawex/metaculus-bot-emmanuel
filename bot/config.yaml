@@ -1,0 +1,30 @@
+tournament_id: null
+update_existing: false
+chains: 3
+debate_rounds: 5
+max_search_turns: 5
+max_daily_requests_per_provider: 500
+provider_requests_per_second:
+  nvidia: 0.2
+  openrouter: 0.2
+  tavily: 0.5
+  nimble: 0.2
+forecaster_models:
+  - provider: nvidia
+    model: nvidia/llama-3.1-nemotron-ultra-253b-v1
+  - provider: nvidia
+    model: nvidia/llama-3.3-nemotron-super-49b-v1
+critic_models:
+  - provider: openrouter
+    model: deepseek/deepseek-r1-0528:free
+  - provider: openrouter
+    model: qwen/qwen3-235b-a22b:free
+  - provider: openrouter
+    model: meta-llama/llama-3.3-70b-instruct:free
+refinements:
+  blind_critic: true
+  ensemble_chains: true
+  outside_view_first: true
+  status_quo_weighting: true
+  safety_clamps: true
+  search_cache: true

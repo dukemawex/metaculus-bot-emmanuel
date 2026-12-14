@@ -28,6 +28,8 @@ dependencies = [
     "trafilatura>=2.1.0",
     "json-repair>=0.61.1",
     "ijson>=3.5.1",
+    "PyYAML>=6.0.2",
+    "tavily-python>=0.7.12",
 ]
 # supply-chain note: prefer pinning; avoid adding packages published <1wk ago.
 # The freshness window is enforced at lock time via `uv lock --exclude-newer <ts>`
@@ -54,7 +56,6 @@ dev = [
     "arviz>=1.2.0",
     "h5netcdf>=1.8.1",
     "h5py>=3.16.0",
-    "pyyaml>=6.0.3",
     "deptry>=0.25.1",
     "import-linter>=2.13",
     "pytest-timeout>=2.4.0",
@@ -247,6 +248,7 @@ venv = ".venv"
 pythonVersion = "3.12"
 typeCheckingMode = "standard"
 include = [
+    "bot",
     "metaculus_bot",
     "tests",
     "scripts",

@@ -114,6 +114,7 @@ class TestEveryJobIsCapped:
         assert _ALL_WORKFLOWS == [
             ".github/workflows/ci.yaml",
             ".github/workflows/claude.yml",
+            ".github/workflows/laertes_minibench.yaml",
             ".github/workflows/run_bot_on_metaculus_cup.yaml",
             ".github/workflows/run_bot_on_minibench.yaml",
             ".github/workflows/run_bot_on_tournament.yaml",
@@ -224,7 +225,7 @@ class TestRunBotCapRespectsTheBotsOwnContract:
 
 
 class TestNonBotWorkflowCapsStayInBand:
-    """ci.yaml and claude.yml were swept as the same defect class, so pin their sizing.
+    """Non-template workflows share a cap band, so pin their sizing.
 
     ``TestEveryJobIsCapped`` only asks whether a cap EXISTS, which a revert to GitHub's
     360-minute default satisfies with one keystroke. These are the workflows nobody
@@ -246,4 +247,17 @@ class TestNonBotWorkflowCapsStayInBand:
     def test_the_non_bot_set_is_what_we_think_it_is(self) -> None:
         # Complement of the pinned full set: a new non-bot workflow lands in the band
         # check above rather than escaping both parametrizations.
-        assert _NON_BOT_WORKFLOWS == [".github/workflows/ci.yaml", ".github/workflows/claude.yml"]
+        assert _NON_BOT_WORKFLOWS == [
+            ".github/workflows/ci.yaml",
+            ".github/workflows/claude.yml",
+            ".github/workflows/laertes_minibench.yaml",
+        ]
+
+    def test_laertes_steps_have_bounded_runtime(self) -> None:
+        workflow = _workflow(".github/workflows/laertes_minibench.yaml")
+        for step in _steps(workflow):
+            assert isinstance(step.get("timeout-minutes"), int), (
+                f"Laertes step {_step_label(step)!r} can outlive its job without a step-level timeout"
+            )
+        run = _named_step(workflow, "Run MiniBench debate forecaster")
+        assert run["timeout-minutes"] < workflow["jobs"]["forecast"]["timeout-minutes"]

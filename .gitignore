@@ -15,6 +15,7 @@ REFERENCE_COPY_OF_*
 # (.github/workflows/run_bot_on_tournament.yaml:57-58); a local `make run` writes there too.
 # Run logs embed full research bundles and forecaster rationales -> never commit on a public fork.
 /run_logs/
+/logs/
 *.log
 
 # Scratch, plans, audits, handoffs -- local research state, never committed.
