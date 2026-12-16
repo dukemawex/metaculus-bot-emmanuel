@@ -259,5 +259,5 @@ class TestNonBotWorkflowCapsStayInBand:
             assert isinstance(step.get("timeout-minutes"), int), (
                 f"Laertes step {_step_label(step)!r} can outlive its job without a step-level timeout"
             )
-        run = _named_step(workflow, "Run MiniBench debate forecaster")
+        run = _named_step(workflow, "Run Market Pulse debate forecaster")
         assert run["timeout-minutes"] < workflow["jobs"]["forecast"]["timeout-minutes"]

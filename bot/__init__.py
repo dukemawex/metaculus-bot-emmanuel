@@ -1,1 +1,1 @@
-"""Laertes-style MiniBench forecasting bot."""
+"""Laertes-style Metaculus forecasting bot."""

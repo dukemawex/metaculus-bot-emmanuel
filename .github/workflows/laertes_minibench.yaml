@@ -1,4 +1,4 @@
-name: Laertes MiniBench Forecast Bot
+name: Laertes Market Pulse Forecast Bot
 
 on:
   workflow_dispatch:
@@ -38,7 +38,7 @@ jobs:
       - name: Install dependencies
         run: uv sync --no-dev --frozen
         timeout-minutes: 10
-      - name: Run MiniBench debate forecaster
+      - name: Run Market Pulse debate forecaster
         run: uv run --frozen --no-dev python -m bot.main --mode tournament
         timeout-minutes: 50
         env:
@@ -47,7 +47,6 @@ jobs:
           AZURE_OPENAI_ENDPOINT: ${{ vars.AZURE_OPENAI_ENDPOINT }}
           TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
           NIMBLE_API_KEY: ${{ secrets.NIMBLE_API_KEY }}
-          TOURNAMENT_ID: ${{ vars.TOURNAMENT_ID }}
           PYTHONUNBUFFERED: "1"
       - name: Upload debate transcripts
         if: always()

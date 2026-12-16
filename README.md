@@ -275,9 +275,9 @@ This project builds on the [`forecasting-tools`](https://github.com/Metaculus/fo
 - **Type checking:** basedpyright, standard mode, kept at zero errors.
 - **Testing:** Pytest with `pytest-asyncio`.
 
-## Laertes-style MiniBench debate bot
+## Laertes-style Market Pulse debate bot
 
-The separate [`bot/`](bot/) package implements a critic-debate forecaster without changing the existing `metaculus_bot` production pipeline. It fetches MiniBench questions using `forecasting-tools`, builds validated Binary/Multiple Choice/Numeric forecasts, posts its debate rationale and source links as the Metaculus comment, and skips questions already forecast by the account unless updates are enabled.
+The separate [`bot/`](bot/) package implements a critic-debate forecaster without changing the existing `metaculus_bot` production pipeline. It fetches open questions from tournament **33121** (`market-pulse-26q4`) using `forecasting-tools`, builds validated Binary/Multiple Choice/Numeric forecasts, posts its debate rationale and source links as the Metaculus comment, and skips questions already forecast by the account unless updates are enabled. The tournament ID is set in `bot/config.yaml`; no `TOURNAMENT_ID` Actions variable is needed.
 
 ### Setup and run
 

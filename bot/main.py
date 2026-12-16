@@ -19,7 +19,7 @@ logger = logging.getLogger("laertes")
 
 
 def _arguments(args: Sequence[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Laertes-style MiniBench debate forecaster")
+    parser = argparse.ArgumentParser(description="Laertes-style Market Pulse debate forecaster")
     parser.add_argument("--mode", choices=("tournament", "test_questions", "backtest"), default="tournament")
     parser.add_argument("--dry-run", action="store_true", help="Print and log predictions without submitting")
     parser.add_argument("--update", action="store_true", help="Reforecast questions already forecast by this user")

@@ -8,7 +8,7 @@ import pytest
 from openai.types.chat import ChatCompletionMessageParam
 
 from bot.agents.react_loop import ReactLoop
-from bot.config import BotConfig, Refinements
+from bot.config import BotConfig, Refinements, load_config
 from bot.debate import engine as debate_engine
 from bot.debate.engine import (
     ChainResult,
@@ -218,6 +218,11 @@ def test_config_enforces_free_models_and_distinct_model_families() -> None:
                 "critic_models": [{"provider": "openrouter", "model": "org/model"}],
             }
         )
+
+
+def test_default_config_targets_market_pulse_tournament() -> None:
+    config = load_config()
+    assert config.tournament_id == "33121"
 
 
 def test_azure_model_choice_and_v1_endpoint() -> None:
