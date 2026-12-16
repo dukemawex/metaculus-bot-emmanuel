@@ -90,6 +90,8 @@ jobs:
           # is lost if the run crashes before a buffer flush.
           PYTHONUNBUFFERED: '1'
           METACULUS_TOKEN: ${{ secrets.METACULUS_TOKEN }} # replace this with the name of the variable under which you stored your own Metaculus token
+          AZURE_OPENAI_API_KEY: ${{ secrets.AZURE_OPENAI_API_KEY }}
+          AZURE_OPENAI_ENDPOINT: ${{ vars.AZURE_OPENAI_ENDPOINT || secrets.AZURE_OPENAI_ENDPOINT }}
           PERPLEXITY_API_KEY: ${{ secrets.PERPLEXITY_API_KEY }}
           # Exa semantic search (gap-fill v2's search_web tool; also the legacy
           # SmartSearcher fallback path). Secret name is lowercase exa_key
@@ -97,7 +99,6 @@ jobs:
           EXA_API_KEY: ${{ secrets.exa_key }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          AKASHML_API_KEY: ${{ secrets.AKASHML_API_KEY }}
           OAI_ANTH_OPENROUTER_KEY: ${{ secrets.OAI_ANTH_OPENROUTER_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           ASKNEWS_CLIENT_ID: ${{ secrets.ASKNEWS_CLIENT_ID }}
@@ -121,17 +122,11 @@ jobs:
           # donated/shared path — Google AI Studio doesn't offer one.
           GOOGLE_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_SEARCH_ENABLED: 'true'
-          # OpenRouter Gemini routing (forecaster, stacker, summarizer when the
-          # ensemble includes a Google model). When 'true' (default since
-          # 2026-06-16), Gemini OpenRouter calls prefer the Metaculus-donated
-          # OAI_ANTH_OPENROUTER_KEY wrapper with personal-key fallback. On because
-          # Metaculus raised the Google rate limits — the donated key serves most
-          # Gemini now; gemini-3.1-pro-preview is pinned to the personal key
-          # (DONATED_KEY_BLOCKED_GOOGLE_MODELS blocklist; no donated attempt, no
-          # 429) pending the Metaculus BYOK fix.
+          # Controls donated-key routing for optional Gemini models sent through
+          # OpenRouter. The configured forecaster and support roles use Azure.
           GEMINI_USE_DONATED_OPENROUTER_KEY: 'true'
-          # Second-pass gap-fill: analyzer identifies gaps in first-pass research,
-          # parallel grounded Gemini searches resolve each. Fails soft.
+          # Second-pass gap-fill: Azure analyzer identifies gaps; OpenRouter's
+          # native web-search plugin resolves each. Fails soft.
           GAP_FILL_ENABLED: 'true'
           # Agentic gap-fill v2 (bounded research loop; runs concurrently with
           # v1 when both are on). ON since 2026-07-17 after smoke + blind driver

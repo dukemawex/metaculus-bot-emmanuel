@@ -1,8 +1,7 @@
 """Structured parser with strict json_schema and framework fallback.
 
 Primary path: invoke a constrained LLM with response_format set to a strict
-json_schema wrapper, plus provider.require_parameters=true to prevent silent
-schema drops on OpenRouter.
+json_schema wrapper. OpenRouter requests additionally require provider parameters.
 
 Fallback: on any failure (validation, refusal, truncation, provider error),
 fall back to forecasting_tools.structure_output (today's exact behavior).
@@ -17,6 +16,7 @@ from forecasting_tools import GeneralLlm, structure_output
 from forecasting_tools.data_models.numeric_report import Percentile
 from pydantic import BaseModel
 
+from metaculus_bot.azure_foundry import is_azure_foundry_model
 from metaculus_bot.fallback_openrouter import build_llm_with_openrouter_fallback
 from metaculus_bot.simple_types import OptionProbability
 
@@ -61,9 +61,8 @@ def _get_wrapper_type(output_type: type) -> type[BaseModel] | None:
 def _build_constrained_llm(response_format_model: type[BaseModel], parser_model: str) -> GeneralLlm:
     """Build a parser LLM with strict json_schema response_format.
 
-    Uses the same donated-key fallback chain as the production PARSER_LLM.
-    The extra_body provider.require_parameters=true ensures OpenRouter rejects
-    the request rather than silently dropping the schema.
+    Uses the production parser model. OpenRouter requests require schema support
+    rather than silently dropping the response_format; Azure uses native JSON schema.
 
     ``allowed_tries=1`` + ``timeout=90`` bounds the constrained primary so the
     ``structure_output`` fallback always has budget within the 600s forecaster
@@ -83,7 +82,11 @@ def _build_constrained_llm(response_format_model: type[BaseModel], parser_model:
         allowed_tries=1,
         reasoning={"effort": "low"},
         response_format=response_format_model,
-        extra_body={"provider": {"require_parameters": True}},
+        **(
+            {}
+            if is_azure_foundry_model(parser_model)
+            else {"extra_body": {"provider": {"require_parameters": True}}}
+        ),
     )
 
 

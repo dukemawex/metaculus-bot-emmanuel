@@ -241,6 +241,8 @@ class TestProductionKwargShapesReachAcompletion:
         verbosity shape pins live on the synthetic slot in the test above, since the
         current roster runs at provider defaults.
         """
+        monkeypatch.setenv("AZURE_OPENAI_API_KEY", "dummy-azure")
+        monkeypatch.setenv("AZURE_OPENAI_ENDPOINT", "https://example.openai.azure.com")
         assert FORECASTER_LLMS, "roster must be non-empty for this pin to mean anything"
 
         for llm in FORECASTER_LLMS:

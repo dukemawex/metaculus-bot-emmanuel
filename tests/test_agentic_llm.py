@@ -1,11 +1,8 @@
-"""Key-routing tests for the agentic loop's default LLM transport.
+"""Provider-routing tests for the agentic loop's default LLM transport.
 
 ``build_default_llm_call`` composes the donated-vs-personal OpenRouter key
-routing (prefix normalization, donated-key-first, classifier-gated fallback).
-Every other agentic test injects ``llm_call=`` or patches the builder, so this
-file is the only coverage of the billing-relevant glue itself. The routing
-predicates (``should_route_via_donated_key`` / ``should_retry_with_general_key``)
-are stubbed here — their own classification behavior is covered in
+routing and Azure deployment routing. The OpenRouter routing predicates are
+stubbed here — their classification behavior is covered in
 tests/test_fallback_openrouter.py.
 """
 
@@ -17,6 +14,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from metaculus_bot import fallback_openrouter
+from metaculus_bot.azure_foundry import AZURE_GLM_SUPPORT_MODEL
 from metaculus_bot.research.agentic import llm as agentic_llm
 from metaculus_bot.research.agentic.types import LoopConfig
 
@@ -56,6 +54,26 @@ def _set_keys(monkeypatch: pytest.MonkeyPatch, donated: str | None, personal: st
 
 
 class TestKwargsPassthrough:
+    @pytest.mark.asyncio
+    async def test_azure_driver_uses_azure_deployment_and_tools(
+        self, acompletion: AsyncMock, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("AZURE_OPENAI_API_KEY", "azure-key")
+        monkeypatch.setenv("AZURE_OPENAI_ENDPOINT", "https://example.openai.azure.com")
+        _set_keys(monkeypatch, donated=None, personal=None)
+        call = agentic_llm.build_default_llm_call(_config(model=AZURE_GLM_SUPPORT_MODEL))
+        tools = [{"type": "function", "function": {"name": "fetch"}}]
+
+        await call(_messages(), tools)
+
+        kwargs = _last_kwargs(acompletion)
+        assert kwargs["model"] == "openai/zai-org--glm-5.2-fp8"
+        assert kwargs["api_key"] == "azure-key"
+        assert kwargs["api_base"] == "https://example.openai.azure.com/openai/v1/"
+        assert kwargs["tools"] == tools
+        assert "reasoning_effort" not in kwargs
+        assert "allowed_openai_params" not in kwargs
+
     @pytest.mark.asyncio
     async def test_prefix_added_and_call_kwargs(self, acompletion: AsyncMock, monkeypatch: pytest.MonkeyPatch) -> None:
         _set_keys(monkeypatch, donated=None, personal=_PERSONAL)
@@ -146,7 +164,7 @@ class TestKeyRouting:
         gap-fill v2 runs on every question in all four prod workflows, so this
         hand-rolled donated→personal retry was the highest-volume uninstrumented
         personal-key spend path: no counter, no ``PAID PERSONAL-KEY FALLBACK`` WARN,
-        no contribution to the end-of-run summary. After 2026-09-10 a v2-only
+        no contribution to the end-of-run summary. After 2027-01-10 a v2-only
         fallback that should redden CI would silently not.
         """
         _set_keys(monkeypatch, donated=_DONATED, personal=_PERSONAL)

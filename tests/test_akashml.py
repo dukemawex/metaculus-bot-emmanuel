@@ -9,7 +9,6 @@ from metaculus_bot.akashml import (
     AKASHML_FREE_FALLBACKS,
     AKASHML_MODELS,
     AkashMlLlm,
-    AkashMlWithFreeFallbackLlm,
     akashml_model_id,
     build_akashml_llm,
     fallback_served_marker,
@@ -18,6 +17,7 @@ from metaculus_bot.akashml import (
     register_akashml_pricing,
     reset_akashml_fallback_count,
 )
+from metaculus_bot.azure_foundry import AZURE_GPT_FORECASTER_MODEL
 from metaculus_bot.constants import AKASHML_API_KEY_ENV
 from metaculus_bot.fallback_openrouter import FallbackOpenRouterLlm, build_llm_with_openrouter_fallback
 from metaculus_bot.llm_configs import FORECASTER_LLMS, _forecaster_display_name
@@ -190,10 +190,6 @@ def test_every_catalogued_fallback_is_a_free_openrouter_slug() -> None:
     assert len(set(AKASHML_FREE_FALLBACKS.values())) == len(AKASHML_FREE_FALLBACKS)
 
 
-def test_prod_roster_is_akashml_with_free_fallbacks() -> None:
-    assert FORECASTER_LLMS
-    for llm in FORECASTER_LLMS:
-        assert isinstance(llm, AkashMlWithFreeFallbackLlm)
-        assert is_akashml_model(llm.model)
-        assert "gpt-oss" not in llm.model
-        assert llm.fallback_model == AKASHML_FREE_FALLBACKS[akashml_model_id(llm.model)]
+def test_prod_roster_uses_single_azure_deployment() -> None:
+    assert len(FORECASTER_LLMS) == 1
+    assert FORECASTER_LLMS[0].model == AZURE_GPT_FORECASTER_MODEL

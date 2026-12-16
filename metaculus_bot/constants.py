@@ -148,6 +148,8 @@ TEST_QUESTIONS_OVERRIDE_ENV: str = "TEST_QUESTIONS_OVERRIDE"
 # for which of these are shared (donated) vs. personal.
 OPENROUTER_API_KEY_ENV: str = "OPENROUTER_API_KEY"
 OAI_ANTH_OPENROUTER_KEY_ENV: str = "OAI_ANTH_OPENROUTER_KEY"
+AZURE_OPENAI_API_KEY_ENV: str = "AZURE_OPENAI_API_KEY"
+AZURE_OPENAI_ENDPOINT_ENV: str = "AZURE_OPENAI_ENDPOINT"
 # AkashML (personal key): OpenAI-compatible hosting of open-weight models on the Akash
 # Network. Wiring lives in ``metaculus_bot/akashml.py``; models opt in via the
 # ``akashml/<model-id>`` slug prefix.
@@ -249,15 +251,15 @@ OPENROUTER_CREDIT_FLOOR_USD: float = _float_env("OPENROUTER_CREDIT_FLOOR_USD", 1
 # rather than a defect, and the two paths that turn a credit shortfall into a
 # non-zero exit — the floor breach in cli.main and the credit-caused
 # donated->personal fallbacks folded into ``alertable`` — must not redden CI
-# until this date. The tournament closes on TOURNAMENT_END_DATE (2026-09-06);
-# alerting resumes a few days later so a stale suppression can't outlive the
-# season. Every CREDIT_* log line, including CREDIT_FLOOR_BREACH, keeps firing
+# until this date. The tournament closes on TOURNAMENT_END_DATE; alerting resumes
+# a few days later so a stale suppression can't outlive the season. Every CREDIT_*
+# log line, including CREDIT_FLOOR_BREACH, keeps firing
 # throughout: only the exit status and the alertable arithmetic change.
 #
 # Non-credit fallback causes (401 invalid/disabled key, 404 no-allowed-providers,
 # 429 rate limit, guardrail/data-policy) stay fully alertable — each of those is
 # real breakage, not an expected empty wallet.
-CREDIT_ALERT_RESUME_DATE: date = _date_env("OPENROUTER_CREDIT_ALERT_RESUME_DATE", date(2026, 9, 10))
+CREDIT_ALERT_RESUME_DATE: date = _date_env("OPENROUTER_CREDIT_ALERT_RESUME_DATE", date(2027, 1, 10))
 
 
 def credit_alerts_active(today: date | None = None) -> bool:
@@ -519,14 +521,10 @@ GEMINI_SEARCH_TIMEOUT: int = 360
 # web search (see GAP_FILL_RESOLVER_MODEL below). Fails soft — forecast proceeds
 # with first-pass research alone if any stage errors out.
 GAP_FILL_ENABLED_ENV: str = "GAP_FILL_ENABLED"
-# Non-grounded gap-listing: reads the first-pass research and emits a JSON list
-# of up to GAP_FILL_MAX_GAPS factual gaps, under the tight
-# GAP_FILL_ANALYZER_WALL_TIMEOUT cap, which
-# soft-fails silently on breach — terra-low is the latency-safe choice; the
-# task is decomposition, not deep judgment. Grounded search resolution still
-# uses google-genai directly via gemini_search_provider — that path needs the
-# search index.
-GAP_FILL_ANALYZER_MODEL: str = "openrouter/openai/gpt-5.6-terra"
+# Non-grounded gap-listing: reads first-pass research and emits a JSON list of
+# factual gaps under GAP_FILL_ANALYZER_WALL_TIMEOUT. This support role uses Azure
+# GLM; grounded search resolution remains a separate provider-specific tool.
+GAP_FILL_ANALYZER_MODEL: str = "azure/zai-org--glm-5.2-fp8"
 # 2026-07-20: 5 → 4. The transcript vibe-analysis (Fable) found no positional
 # value cliff, so a fixed cutoff is safe now that the analyzer prompt ranks gaps
 # by decision-relevance (see gap_fill_analyzer_prompt — the 4th slot holds the
@@ -579,14 +577,9 @@ GAP_FILL_RESOLVER_REASONING_EFFORT: str = "low"
 # soft-fails to "" like v1. See scratch_docs_and_planning/
 # agentic_gap_fill_v2_plan.md.
 GAP_FILL_V2_ENABLED_ENV: str = "GAP_FILL_V2_ENABLED"
-# Driver model + effort picked by the blind 5-arm replay eval 2026-07-17
-# (scratch/driver_replay_2026-07-17/blind_judge_report.md): terra-low ranked 1st
-# (fetch-verified grounding, best source mix, 30s wall, $0.36/q), terra-medium
-# 2nd; sol-low burned budget on near-duplicate searches (5th); sonnet-5 cited
-# unfetched URLs (disqualifying for a researcher). All candidates were
-# openai/anthropic, so the loop's litellm binding routes via the donated
-# OpenRouter key.
-GAP_FILL_V2_DRIVER_MODEL: str = os.getenv("GAP_FILL_V2_DRIVER_MODEL") or "openai/gpt-5.6-terra"
+# Agentic gap-fill driver. The configured Azure GLM deployment is the default;
+# the model ID and effort remain overridable for controlled experiments.
+GAP_FILL_V2_DRIVER_MODEL: str = os.getenv("GAP_FILL_V2_DRIVER_MODEL") or "azure/zai-org--glm-5.2-fp8"
 GAP_FILL_V2_DRIVER_EFFORT: str = os.getenv("GAP_FILL_V2_DRIVER_EFFORT") or "low"
 # read_document backend model on the NATIVE google-genai path (tools.py
 # _run_document_read_sync). CAUTION: this id is UNVERIFIED on the native
@@ -627,9 +620,8 @@ GAP_FILL_V2_MAX_GAPS: int = _int_env("GAP_FILL_V2_MAX_GAPS", 4)
 FINANCIAL_DATA_ENABLED_ENV: str = "FINANCIAL_DATA_ENABLED"
 FRED_API_KEY_ENV: str = "FRED_API_KEY"
 # Binary-ish routing classification (is this a financial/economic question?)
-# under a 30s timeout — capability-saturated, so it rides the cheapest capable
-# tier (mini → luna 2026-08-03, when luna's markdown made it cheaper than mini).
-FINANCIAL_CLASSIFIER_MODEL: str = "openrouter/openai/gpt-5.6-luna"
+# under a 30s timeout, using the configured Azure GLM support deployment.
+FINANCIAL_CLASSIFIER_MODEL: str = "azure/zai-org--glm-5.2-fp8"
 FINANCIAL_CLASSIFIER_TIMEOUT: int = 30
 # Calendar-day lookback behind every yfinance history() fetch. BOTH paths (live and
 # backtest) fetch by explicit start date = as_of - this many days, end-inclusive, so the
@@ -829,9 +821,8 @@ BACKTEST_DEFAULT_RESOLVED_AFTER: str = "2025-12-01"
 BACKTEST_DEFAULT_TOURNAMENT: str = "fall-aib-2025"
 BACKTEST_DEFAULT_MIN_FORECASTERS: int = 40
 BACKTEST_OVERFETCH_RATIO: int = 3
-# Mechanical leakage screen over research text, backtest-only — saturated task,
-# luna is the cheapest capable tier (mini → luna 2026-08-03).
-LEAKAGE_DETECTOR_MODEL: str = "openrouter/openai/gpt-5.6-luna"
+# Mechanical leakage screen over research text, backtest-only; uses Azure GLM.
+LEAKAGE_DETECTOR_MODEL: str = "azure/zai-org--glm-5.2-fp8"
 
 # --- Per-type stacking gates ---
 # Each question type has an independent enable/disable flag. All three default

@@ -215,7 +215,7 @@ class TestProcessSingleQuestion:
 
 class TestScreenResearchForLeakage:
     @pytest.mark.asyncio
-    @patch("metaculus_bot.backtest.leakage.GeneralLlm")
+    @patch("metaculus_bot.backtest.leakage.build_azure_foundry_llm")
     @patch("metaculus_bot.backtest.leakage.choose_provider_with_name")
     async def test_filters_leaked_questions(self, mock_choose_provider_with_name, mock_llm_class):
         mock_provider = AsyncMock(return_value="some research")
@@ -263,7 +263,7 @@ class TestScreenResearchForLeakage:
         assert 2 not in research_cache
 
     @pytest.mark.asyncio
-    @patch("metaculus_bot.backtest.leakage.GeneralLlm")
+    @patch("metaculus_bot.backtest.leakage.build_azure_foundry_llm")
     @patch("metaculus_bot.backtest.leakage.choose_provider_with_name")
     async def test_all_clean_questions_pass_through(self, mock_choose_provider_with_name, mock_llm_class):
         mock_provider = AsyncMock(return_value="research text")
@@ -288,7 +288,7 @@ class TestScreenResearchForLeakage:
         assert len(research_cache) == 3
 
     @pytest.mark.asyncio
-    @patch("metaculus_bot.backtest.leakage.GeneralLlm")
+    @patch("metaculus_bot.backtest.leakage.build_azure_foundry_llm")
     @patch("metaculus_bot.backtest.leakage.choose_provider_with_name")
     async def test_research_failure_keeps_question_no_cache(self, mock_choose_provider_with_name, mock_llm_class):
         call_count = 0
@@ -321,7 +321,7 @@ class TestScreenResearchForLeakage:
         assert len(research_cache) == 2
 
     @pytest.mark.asyncio
-    @patch("metaculus_bot.backtest.leakage.GeneralLlm")
+    @patch("metaculus_bot.backtest.leakage.build_azure_foundry_llm")
     @patch("metaculus_bot.backtest.leakage.choose_provider_with_name")
     async def test_choose_provider_called_with_is_benchmarking(self, mock_choose_provider_with_name, mock_llm_class):
         mock_choose_provider_with_name.return_value = (AsyncMock(return_value="research"), "mock")
@@ -338,7 +338,7 @@ class TestScreenResearchForLeakage:
         mock_choose_provider_with_name.assert_called_once_with(is_benchmarking=True)
 
     @pytest.mark.asyncio
-    @patch("metaculus_bot.backtest.leakage.GeneralLlm")
+    @patch("metaculus_bot.backtest.leakage.build_azure_foundry_llm")
     @patch("metaculus_bot.backtest.leakage.choose_provider_with_name")
     async def test_empty_questions_returns_empty(self, mock_choose_provider_with_name, mock_llm_class):
         mock_choose_provider_with_name.return_value = (AsyncMock(return_value="research"), "mock")

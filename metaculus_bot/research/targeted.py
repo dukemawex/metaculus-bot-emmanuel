@@ -183,10 +183,9 @@ async def _run_analyzer(
 ) -> list[dict[str, str]]:
     """Call the analyzer LLM (no grounding) to identify gaps.
 
-    Runs gpt-5.6-terra at low effort via OpenRouter (with donated-key
-    fallback). The analyzer is non-grounded so it doesn't need Google's search
-    index; the task is gap decomposition (not deep judgment) under a tight
-    soft-fail wall cap, so terra-low is the latency-safe tier.
+    Runs the Azure GLM support deployment. The analyzer is non-grounded so it
+    doesn't need a provider search index; the task is gap decomposition under
+    a tight soft-fail wall cap.
 
     Without google-genai's response_mime_type=application/json, the prompt asks
     for ```json fenced output and _parse_gap_list handles fence stripping +
@@ -276,7 +275,7 @@ async def run_gap_fill_pass(
     """Identify and resolve factual gaps in first-pass research.
 
     Two-stage flow:
-    1. Analyzer call (gpt-5.6-terra effort=low via OpenRouter, no grounding) →
+    1. Analyzer call (Azure GLM support deployment, no grounding) →
        JSON list of up to ``GAP_FILL_MAX_GAPS`` gaps.
     2. Parallel OpenAI native web searches (gpt-5.6-sol low effort via
        OpenRouter), one per gap, via ``asyncio.gather``.

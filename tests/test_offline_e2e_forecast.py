@@ -684,7 +684,11 @@ def _install_env(monkeypatch: pytest.MonkeyPatch) -> None:
     # Restore prod's stacking-disabled default (conftest autouse turns these on).
     for flag in ("BINARY_STACKING_ENABLED", "MC_STACKING_ENABLED", "NUMERIC_STACKING_ENABLED"):
         monkeypatch.setenv(flag, "false")
-    # Dummy API keys so provider-selection gates pass. AskNews creds make it the
+    # Dummy Azure values let the production-model singletons pass through the
+    # mocked LiteLLM transport. Dummy API keys make provider-selection gates pass.
+    monkeypatch.setenv("AZURE_OPENAI_API_KEY", "dummy-azure")
+    monkeypatch.setenv("AZURE_OPENAI_ENDPOINT", "https://example.openai.azure.com")
+    # AskNews creds make it the
     # primary provider (prod case). GOOGLE_API_KEY for gemini + FRED_API_KEY for
     # financial. Personal OpenRouter key only (donated deleted) so the fallback
     # wrapper stays single-key deterministic and the agentic router is on one key.

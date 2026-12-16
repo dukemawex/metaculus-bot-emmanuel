@@ -6,6 +6,7 @@ from typing import Any
 
 from forecasting_tools import GeneralLlm, MetaculusQuestion
 
+from metaculus_bot.azure_foundry import build_azure_foundry_llm
 from metaculus_bot.backtest.scoring import GroundTruth
 from metaculus_bot.constants import ASKNEWS_MAX_CONCURRENCY, LEAKAGE_DETECTOR_MODEL
 from metaculus_bot.research.providers import choose_provider_with_name
@@ -28,9 +29,7 @@ async def screen_research_for_leakage(
     research_provider, _ = choose_provider_with_name(is_benchmarking=True)
     # temperature=None defers reasoning models to provider defaults; redundant on
     # ft 0.2.92 (GeneralLlm ctor default is already None). No top_p.
-    detector_llm = GeneralLlm(
-        model=LEAKAGE_DETECTOR_MODEL, temperature=None, max_tokens=500, reasoning={"effort": "low"}
-    )
+    detector_llm = build_azure_foundry_llm(model=LEAKAGE_DETECTOR_MODEL, temperature=None, max_tokens=500)
     semaphore = asyncio.Semaphore(concurrency)
 
     tasks = [

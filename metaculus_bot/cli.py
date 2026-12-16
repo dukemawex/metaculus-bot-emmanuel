@@ -9,6 +9,7 @@ from forecasting_tools import MetaculusApi
 
 from metaculus_bot.aggregation_strategies import AggregationStrategy
 from metaculus_bot.api_preflight import verify_metaculus_api_identity
+from metaculus_bot.azure_foundry import validate_azure_configuration
 from metaculus_bot.constants import (
     CREDIT_ALERT_RESUME_DATE,
     METACULUS_CUP_ID,
@@ -52,6 +53,7 @@ def _configure_process() -> None:
     Done here (the runtime entry point) rather than at module import so test imports and
     library consumers don't inherit these global mutations.
     """
+    validate_azure_configuration()
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",

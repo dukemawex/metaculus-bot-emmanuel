@@ -539,7 +539,7 @@ class TestPaidFallbackWarningExitClause:
     """The paid-fallback WARNING must not promise a red CI run it won't deliver.
 
     ``credit_alerts_active`` is monkeypatched (rather than waiting on the wall
-    clock) so both branches stay covered before and after 2026-09-10. The
+    clock) so both branches stay covered before and after 2027-01-10. The
     ``suppressible`` flag is passed in by the caller, which has already paid for
     the donated-key probe — the note renders the decision, it doesn't re-derive it.
     """

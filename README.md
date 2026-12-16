@@ -266,6 +266,23 @@ This project builds on the [`forecasting-tools`](https://github.com/Metaculus/fo
 - **[metac-bot-template](https://github.com/Metaculus/metac-bot-template)** — the upstream starter template this repo forked from.
 - **[forecasting-tools](https://github.com/Metaculus/forecasting-tools)** — framework documentation.
 
+## Existing production bot: Azure model routing
+
+The existing `metaculus_bot` pipeline now routes its forecaster role to the Azure deployment
+`gpt-5.6-sol-1` and its normal support-model roles (parser, summarizer, stacker, analyzers,
+market ranker/query author, financial classifier, and agentic gap-fill driver) to
+`zai-org--glm-5.2-fp8`. These are deployment IDs, configured in
+[`azure_foundry.py`](metaculus_bot/azure_foundry.py), and are not public model catalog IDs.
+Set `AZURE_OPENAI_API_KEY` as a GitHub Actions secret and `AZURE_OPENAI_ENDPOINT` as a
+repository variable (the workflow also accepts it as a secret). The endpoint may be the
+resource root or its full `/openai/v1/` URL.
+
+OpenRouter is retained for native web-search-plugin calls, not as a fallback for Azure model
+roles. Gemini grounding and URL-context reading are still provider-specific research tools;
+they are separate from the configured forecaster/support-model roster. Azure model usage and
+costs are tracked in Azure rather than the bot's OpenRouter credit telemetry. The workflow
+files wire the credentials but do not validate them by launching paid forecasts.
+
 ## Environment Notes
 
 - **Python:** 3.12+
