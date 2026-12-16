@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from types import SimpleNamespace
 from typing import ClassVar
 
 import pytest
@@ -17,7 +18,7 @@ from bot.debate.engine import (
     combine_pair,
     has_converged,
 )
-from bot.llm.client import Model
+from bot.llm.client import LLMClient, Model
 from bot.llm.limits import RequestBudget
 from bot.models import BinaryForecast, CritiqueReview, MultipleChoiceForecast, NumericForecast
 from bot.search.cache import SearchCache
@@ -217,6 +218,78 @@ def test_config_enforces_free_models_and_distinct_model_families() -> None:
                 "critic_models": [{"provider": "openrouter", "model": "org/model"}],
             }
         )
+
+
+def test_azure_model_choice_and_v1_endpoint() -> None:
+    config = BotConfig.model_validate(
+        {
+            "forecaster_models": [{"provider": "azure", "model": "zai-org--glm-5.2-fp8", "family": "zai"}],
+            "critic_models": [{"provider": "azure", "model": "gpt-5.6-sol-1", "family": "openai"}],
+        }
+    )
+    assert config.forecaster_models[0].model == "zai-org--glm-5.2-fp8"
+    with pytest.raises(ValueError, match="different model families"):
+        BotConfig.model_validate(
+            {
+                "forecaster_models": [{"provider": "azure", "model": "deployment-a", "family": "same"}],
+                "critic_models": [{"provider": "azure", "model": "deployment-b", "family": "same"}],
+            }
+        )
+    assert LLMClient.azure_v1_endpoint("https://example.openai.azure.com") == (
+        "https://example.openai.azure.com/openai/v1/"
+    )
+    assert LLMClient.azure_v1_endpoint("https://example.services.ai.azure.com/openai/v1/") == (
+        "https://example.services.ai.azure.com/openai/v1/"
+    )
+    with pytest.raises(ValueError, match="HTTPS"):
+        LLMClient.azure_v1_endpoint("http://example.openai.azure.com")
+
+
+def test_azure_deployment_is_checked_against_v1_catalog(monkeypatch) -> None:
+    config = BotConfig.model_validate(
+        {
+            "forecaster_models": [{"provider": "azure", "model": "zai-org--glm-5.2-fp8", "family": "zai"}],
+            "critic_models": [{"provider": "azure", "model": "gpt-5.6-sol-1", "family": "openai"}],
+        }
+    )
+    monkeypatch.setenv("AZURE_OPENAI_ENDPOINT", "https://example.openai.azure.com")
+    monkeypatch.setenv("AZURE_OPENAI_API_KEY", "azure-test-key")
+    requests_seen: list[tuple[str, dict[str, str]]] = []
+
+    class _Response:
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> dict[str, object]:
+            return {"data": [{"id": "zai-org--glm-5.2-fp8"}, {"id": "gpt-5.6-sol-1"}]}
+
+    def fake_get(url: str, *, headers: dict[str, str], timeout: int) -> _Response:
+        requests_seen.append((url, headers))
+        return _Response()
+
+    class _NoopBudget:
+        async def acquire(self, provider: str) -> None:
+            return None
+
+    monkeypatch.setattr("bot.llm.client.requests.get", fake_get)
+    client = LLMClient(config, _NoopBudget())
+    assert client.available["forecaster"] == [Model("azure", "zai-org--glm-5.2-fp8")]
+    assert client.available["critic"] == [Model("azure", "gpt-5.6-sol-1")]
+    azure_request = next(request for request in requests_seen if "openai.azure.com" in request[0])
+    assert azure_request == (
+        "https://example.openai.azure.com/openai/v1/models",
+        {"api-key": "azure-test-key"},
+    )
+    request_parameters: dict[str, object] = {}
+
+    async def fake_completion(**kwargs: object) -> SimpleNamespace:
+        request_parameters.update(kwargs)
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content="azure response"))])
+
+    monkeypatch.setattr(client.clients["azure"].chat.completions, "create", fake_completion)
+    assert asyncio.run(client.complete(Model("azure", "gpt-5.6-sol-1"), [])) == "azure response"
+    assert request_parameters["model"] == "gpt-5.6-sol-1"
+    assert "temperature" not in request_parameters
 
 
 class _FakeLLM:

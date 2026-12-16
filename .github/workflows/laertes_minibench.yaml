@@ -43,8 +43,8 @@ jobs:
         timeout-minutes: 50
         env:
           METACULUS_TOKEN: ${{ secrets.METACULUS_TOKEN }}
-          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          AZURE_OPENAI_API_KEY: ${{ secrets.AZURE_OPENAI_API_KEY }}
+          AZURE_OPENAI_ENDPOINT: ${{ vars.AZURE_OPENAI_ENDPOINT }}
           TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
           NIMBLE_API_KEY: ${{ secrets.NIMBLE_API_KEY }}
           TOURNAMENT_ID: ${{ vars.TOURNAMENT_ID }}

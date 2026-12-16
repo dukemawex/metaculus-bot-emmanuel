@@ -16,6 +16,7 @@ from bot.llm.limits import RequestLimiter
 logger = logging.getLogger(__name__)
 NVIDIA_BASE = "https://integrate.api.nvidia.com/v1"
 OPENROUTER_BASE = "https://openrouter.ai/api/v1"
+AZURE_API_BASE_SUFFIX = "/openai/v1/"
 
 
 @dataclass(frozen=True)
@@ -28,30 +29,54 @@ class LLMClient:
     def __init__(self, config: BotConfig, budget: RequestLimiter) -> None:
         self.budget = budget
         self.events: list[dict[str, object]] = []
-        self.clients = {
-            "nvidia": AsyncOpenAI(api_key=os.environ["NVIDIA_API_KEY"], base_url=NVIDIA_BASE, max_retries=0),
-            "openrouter": AsyncOpenAI(
+        providers = {choice.provider for choice in config.forecaster_models + config.critic_models}
+        self.clients = {}
+        if "nvidia" in providers:
+            self.clients["nvidia"] = AsyncOpenAI(
+                api_key=os.environ["NVIDIA_API_KEY"], base_url=NVIDIA_BASE, max_retries=0
+            )
+        if "openrouter" in providers:
+            self.clients["openrouter"] = AsyncOpenAI(
                 api_key=os.environ["OPENROUTER_API_KEY"], base_url=OPENROUTER_BASE, max_retries=0
-            ),
-        }
+            )
+        if "azure" in providers:
+            endpoint = self.azure_v1_endpoint(os.environ["AZURE_OPENAI_ENDPOINT"])
+            self.clients["azure"] = AsyncOpenAI(
+                api_key=os.environ["AZURE_OPENAI_API_KEY"], base_url=endpoint, max_retries=0
+            )
         self.available = self._available_models(config)
 
     @staticmethod
-    def _catalog(url: str, api_key: str) -> set[str]:
-        response = requests.get(url, headers={"Authorization": f"Bearer {api_key}"}, timeout=20)
+    def azure_v1_endpoint(endpoint: str) -> str:
+        normalized = endpoint.strip().rstrip("/")
+        if not normalized.startswith("https://"):
+            raise ValueError("AZURE_OPENAI_ENDPOINT must be an absolute HTTPS URL")
+        if normalized.endswith("/openai/v1"):
+            return normalized + "/"
+        return normalized + AZURE_API_BASE_SUFFIX
+
+    @staticmethod
+    def _catalog(url: str, api_key: str, *, auth_header: str = "Authorization") -> set[str]:
+        auth_value = f"Bearer {api_key}" if auth_header == "Authorization" else api_key
+        response = requests.get(url, headers={auth_header: auth_value}, timeout=20)
         response.raise_for_status()
         payload = response.json()
         return {str(entry["id"]) for entry in payload.get("data", []) if isinstance(entry, dict) and "id" in entry}
 
     def _available_models(self, config: BotConfig) -> dict[str, list[Model]]:
         catalogs: dict[str, set[str]] = {}
-        for provider, url, key_env in (
-            ("nvidia", f"{NVIDIA_BASE}/models", "NVIDIA_API_KEY"),
-            ("openrouter", f"{OPENROUTER_BASE}/models", "OPENROUTER_API_KEY"),
-        ):
+        providers = {choice.provider for choice in config.forecaster_models + config.critic_models}
+        for provider in providers:
+            if provider == "nvidia":
+                url, key_env, auth_header = f"{NVIDIA_BASE}/models", "NVIDIA_API_KEY", "Authorization"
+            elif provider == "openrouter":
+                url, key_env, auth_header = f"{OPENROUTER_BASE}/models", "OPENROUTER_API_KEY", "Authorization"
+            else:
+                url = f"{self.azure_v1_endpoint(os.environ['AZURE_OPENAI_ENDPOINT'])}models"
+                key_env, auth_header = "AZURE_OPENAI_API_KEY", "api-key"
             key = os.getenv(key_env, "")
             try:
-                catalogs[provider] = self._catalog(url, key) if key else set()
+                catalogs[provider] = self._catalog(url, key, auth_header=auth_header) if key else set()
             except requests.RequestException:
                 logger.exception("Could not load %s model catalog", provider)
                 catalogs[provider] = set()
@@ -73,11 +98,17 @@ class LLMClient:
             await self.budget.acquire(model.provider)
             request_messages = messages.copy()
             try:
-                result = await client.chat.completions.create(
-                    model=model.model_id,
-                    messages=request_messages,
-                    temperature=0.2,
-                )
+                if model.provider == "azure":
+                    result = await client.chat.completions.create(
+                        model=model.model_id,
+                        messages=request_messages,
+                    )
+                else:
+                    result = await client.chat.completions.create(
+                        model=model.model_id,
+                        messages=request_messages,
+                        temperature=0.2,
+                    )
                 content = result.choices[0].message.content
                 if not content:
                     raise ValueError(f"Empty completion from {model.model_id}")

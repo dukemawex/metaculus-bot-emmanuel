@@ -7,20 +7,17 @@ max_daily_requests_per_provider: 500
 provider_requests_per_second:
   nvidia: 0.2
   openrouter: 0.2
+  azure: 0.2
   tavily: 0.5
   nimble: 0.2
 forecaster_models:
-  - provider: nvidia
-    model: nvidia/llama-3.1-nemotron-ultra-253b-v1
-  - provider: nvidia
-    model: nvidia/llama-3.3-nemotron-super-49b-v1
+  - provider: azure
+    model: zai-org--glm-5.2-fp8
+    family: zai
 critic_models:
-  - provider: openrouter
-    model: deepseek/deepseek-r1-0528:free
-  - provider: openrouter
-    model: qwen/qwen3-235b-a22b:free
-  - provider: openrouter
-    model: meta-llama/llama-3.3-70b-instruct:free
+  - provider: azure
+    model: gpt-5.6-sol-1
+    family: openai
 refinements:
   blind_critic: true
   ensemble_chains: true

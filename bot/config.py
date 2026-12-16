@@ -13,8 +13,13 @@ CONFIG_PATH = Path(__file__).with_name("config.yaml")
 
 class ModelChoice(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    provider: Literal["nvidia", "openrouter"]
+    provider: Literal["nvidia", "openrouter", "azure"]
     model: str
+    family: str | None = None
+
+    @property
+    def model_family(self) -> str:
+        return self.family or self.provider
 
 
 class Refinements(BaseModel):
@@ -48,8 +53,10 @@ class BotConfig(BaseModel):
             for model in self.forecaster_models + self.critic_models
         ):
             raise ValueError("OpenRouter models must use the :free catalog variant")
-        if {model.provider for model in self.forecaster_models} & {model.provider for model in self.critic_models}:
-            raise ValueError("Forecaster and critic model lists must use different provider families")
+        if {model.model_family for model in self.forecaster_models} & {
+            model.model_family for model in self.critic_models
+        }:
+            raise ValueError("Forecaster and critic model lists must use different model families")
         return self
 
 

@@ -40,20 +40,28 @@ def _configure_logging() -> None:
 
 def _services(config_path: Path, logs_dir: Path) -> tuple[BotConfig, LLMClient, SearchService]:
     config = load_config(config_path)
-    required = ("METACULUS_TOKEN", "NVIDIA_API_KEY", "OPENROUTER_API_KEY", "TAVILY_API_KEY", "NIMBLE_API_KEY")
+    model_providers = {choice.provider for choice in config.forecaster_models + config.critic_models}
+    provider_credentials = {
+        "nvidia": ("NVIDIA_API_KEY",),
+        "openrouter": ("OPENROUTER_API_KEY",),
+        "azure": ("AZURE_OPENAI_API_KEY", "AZURE_OPENAI_ENDPOINT"),
+    }
+    required = ["METACULUS_TOKEN", "TAVILY_API_KEY", "NIMBLE_API_KEY"]
+    for provider in model_providers:
+        required.extend(provider_credentials[provider])
     missing = [key for key in required if not os.getenv(key)]
     if missing:
         raise RuntimeError("Missing required environment variables: " + ", ".join(missing))
     logs_dir.mkdir(parents=True, exist_ok=True)
     request_db = logs_dir / "request_counts.sqlite"
-    budgets = {
-        provider: RequestBudget(
+    budget_providers = model_providers | {"tavily", "nimble"}
+    budgets = {}
+    for provider in budget_providers:
+        budgets[provider] = RequestBudget(
             request_db,
             config.max_daily_requests_per_provider,
             config.provider_requests_per_second.get(provider, 0.2),
         )
-        for provider in ("nvidia", "openrouter", "tavily", "nimble")
-    }
 
     provider_budgets = ProviderBudgets(budgets)
     llm = LLMClient(config, provider_budgets)
