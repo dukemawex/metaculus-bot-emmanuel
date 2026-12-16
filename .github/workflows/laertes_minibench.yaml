@@ -44,7 +44,7 @@ jobs:
         env:
           METACULUS_TOKEN: ${{ secrets.METACULUS_TOKEN }}
           AZURE_OPENAI_API_KEY: ${{ secrets.AZURE_OPENAI_API_KEY }}
-          AZURE_OPENAI_ENDPOINT: ${{ vars.AZURE_OPENAI_ENDPOINT }}
+          AZURE_OPENAI_ENDPOINT: ${{ vars.AZURE_OPENAI_ENDPOINT || secrets.AZURE_OPENAI_ENDPOINT }}
           TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
           NIMBLE_API_KEY: ${{ secrets.NIMBLE_API_KEY }}
           PYTHONUNBUFFERED: "1"

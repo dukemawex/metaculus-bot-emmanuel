@@ -261,3 +261,6 @@ class TestNonBotWorkflowCapsStayInBand:
             )
         run = _named_step(workflow, "Run Market Pulse debate forecaster")
         assert run["timeout-minutes"] < workflow["jobs"]["forecast"]["timeout-minutes"]
+        assert run["env"]["AZURE_OPENAI_ENDPOINT"] == (
+            "${{ vars.AZURE_OPENAI_ENDPOINT || secrets.AZURE_OPENAI_ENDPOINT }}"
+        )
