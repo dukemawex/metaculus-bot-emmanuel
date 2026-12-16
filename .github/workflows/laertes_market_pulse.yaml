@@ -1,0 +1,67 @@
+name: Laertes Market Pulse Forecast Bot
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 */3 * * *"
+
+concurrency:
+  group: laertes-forecasts
+  cancel-in-progress: false
+
+jobs:
+  forecast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        timeout-minutes: 2
+      - uses: astral-sh/setup-uv@v7
+        timeout-minutes: 5
+        with:
+          enable-cache: true
+          python-version: "3.12"
+      - name: Prepare logs
+        run: mkdir -p logs
+        timeout-minutes: 1
+      - name: Restore daily provider request counters
+        id: request-counter-date
+        run: echo "utc_date=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+        timeout-minutes: 1
+      - uses: actions/cache/restore@v4
+        timeout-minutes: 2
+        with:
+          path: logs/request_counts.sqlite
+          key: laertes-requests-${{ steps.request-counter-date.outputs.utc_date }}-${{ github.run_id }}
+          restore-keys: |
+            laertes-requests-${{ steps.request-counter-date.outputs.utc_date }}-
+      - name: Install dependencies
+        run: uv sync --no-dev --frozen
+        timeout-minutes: 10
+      - name: Run Laertes debate forecaster
+        run: uv run --frozen --no-dev python -m bot.main --mode tournament
+        timeout-minutes: 50
+        env:
+          METACULUS_TOKEN: ${{ secrets.METACULUS_TOKEN }}
+          AZURE_OPENAI_API_KEY: ${{ secrets.AZURE_OPENAI_API_KEY }}
+          AZURE_OPENAI_ENDPOINT: ${{ vars.AZURE_OPENAI_ENDPOINT || secrets.AZURE_OPENAI_ENDPOINT }}
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+          NIMBLE_API_KEY: ${{ secrets.NIMBLE_API_KEY }}
+          TOURNAMENT_ID: "33121"
+          PYTHONUNBUFFERED: "1"
+      - name: Upload debate transcripts
+        if: always()
+        uses: actions/upload-artifact@v7
+        timeout-minutes: 5
+        with:
+          name: laertes-market-pulse-logs-${{ github.run_id }}
+          path: logs/
+          retention-days: 30
+          if-no-files-found: ignore
+      - name: Save daily provider request counters
+        if: always()
+        uses: actions/cache/save@v4
+        timeout-minutes: 2
+        with:
+          path: logs/request_counts.sqlite
+          key: laertes-requests-${{ steps.request-counter-date.outputs.utc_date }}-${{ github.run_id }}

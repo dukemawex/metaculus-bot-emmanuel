@@ -15,12 +15,15 @@ from datetime import UTC, date, datetime, timedelta
 from metaculus_bot.config import load_environment
 from metaculus_bot.time_utils import _as_utc
 
+# Load .env before reading workflow-overridable settings.
+load_environment()
+
 # =============================================================================
 # TOURNAMENT IDs - UPDATE THESE EACH QUARTER/SEASON
 # =============================================================================
 # AI Forecasting Benchmark tournament (bot-only competition)
 # Update when new season starts: https://www.metaculus.com/project/aib/
-TOURNAMENT_ID: str = "fall-futureeval-2026"  # Summer 2026 FutureEval Bot Tournament (project ID: 33022)
+TOURNAMENT_ID: str = os.getenv("TOURNAMENT_ID", "fall-futureeval-2026")
 TOURNAMENT_END_DATE: str = "2027-01-06"  # Formal tournament close date
 TOURNAMENT_HARD_STOP_WEEKS: int = 2  # ~2 weeks of wiggle room past close before erroring
 
@@ -101,9 +104,6 @@ def check_tournament_dates(logger: logging.Logger | None = None) -> None:
             f"Bot will error out in {days_until_error} days."
         )
 
-
-# Load .env early so ASKNEWS_* values are read correctly at import time in local runs
-load_environment()
 
 # Concurrency tuning for research providers (e.g., AskNews, Exa)
 # Start conservatively for AskNews; adjust after observing rate limits.

@@ -114,6 +114,7 @@ class TestEveryJobIsCapped:
         assert _ALL_WORKFLOWS == [
             ".github/workflows/ci.yaml",
             ".github/workflows/claude.yml",
+            ".github/workflows/laertes_market_pulse.yaml",
             ".github/workflows/laertes_minibench.yaml",
             ".github/workflows/run_bot_on_metaculus_cup.yaml",
             ".github/workflows/run_bot_on_minibench.yaml",
@@ -250,17 +251,29 @@ class TestNonBotWorkflowCapsStayInBand:
         assert _NON_BOT_WORKFLOWS == [
             ".github/workflows/ci.yaml",
             ".github/workflows/claude.yml",
+            ".github/workflows/laertes_market_pulse.yaml",
             ".github/workflows/laertes_minibench.yaml",
         ]
 
     def test_laertes_steps_have_bounded_runtime(self) -> None:
-        workflow = _workflow(".github/workflows/laertes_minibench.yaml")
-        for step in _steps(workflow):
-            assert isinstance(step.get("timeout-minutes"), int), (
-                f"Laertes step {_step_label(step)!r} can outlive its job without a step-level timeout"
+        expected_targets = {
+            ".github/workflows/laertes_market_pulse.yaml": "33121",
+            ".github/workflows/laertes_minibench.yaml": "minibench",
+        }
+        for path, tournament_id in expected_targets.items():
+            workflow = _workflow(path)
+            for step in _steps(workflow):
+                assert isinstance(step.get("timeout-minutes"), int), (
+                    f"Laertes step {_step_label(step)!r} can outlive its job without a step-level timeout"
+                )
+            run = _named_step(workflow, "Run Laertes debate forecaster")
+            assert run["timeout-minutes"] < workflow["jobs"]["forecast"]["timeout-minutes"]
+            assert run["env"]["TOURNAMENT_ID"] == tournament_id
+            assert run["env"]["AZURE_OPENAI_ENDPOINT"] == (
+                "${{ vars.AZURE_OPENAI_ENDPOINT || secrets.AZURE_OPENAI_ENDPOINT }}"
             )
-        run = _named_step(workflow, "Run Market Pulse debate forecaster")
-        assert run["timeout-minutes"] < workflow["jobs"]["forecast"]["timeout-minutes"]
-        assert run["env"]["AZURE_OPENAI_ENDPOINT"] == (
-            "${{ vars.AZURE_OPENAI_ENDPOINT || secrets.AZURE_OPENAI_ENDPOINT }}"
-        )
+
+    def test_ai_tournament_workflow_targets_acx2026(self) -> None:
+        workflow = _workflow(".github/workflows/run_bot_on_tournament.yaml")
+        run = _named_step(workflow, "Run bot")
+        assert run["env"]["TOURNAMENT_ID"] == "ACX2026"

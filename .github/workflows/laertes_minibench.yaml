@@ -1,4 +1,4 @@
-name: Laertes Market Pulse Forecast Bot
+name: Laertes MiniBench Forecast Bot
 
 on:
   workflow_dispatch:
@@ -6,7 +6,7 @@ on:
     - cron: "17 */3 * * *"
 
 concurrency:
-  group: laertes-minibench
+  group: laertes-forecasts
   cancel-in-progress: false
 
 jobs:
@@ -38,7 +38,7 @@ jobs:
       - name: Install dependencies
         run: uv sync --no-dev --frozen
         timeout-minutes: 10
-      - name: Run Market Pulse debate forecaster
+      - name: Run Laertes debate forecaster
         run: uv run --frozen --no-dev python -m bot.main --mode tournament
         timeout-minutes: 50
         env:
@@ -47,13 +47,14 @@ jobs:
           AZURE_OPENAI_ENDPOINT: ${{ vars.AZURE_OPENAI_ENDPOINT || secrets.AZURE_OPENAI_ENDPOINT }}
           TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
           NIMBLE_API_KEY: ${{ secrets.NIMBLE_API_KEY }}
+          TOURNAMENT_ID: "minibench"
           PYTHONUNBUFFERED: "1"
       - name: Upload debate transcripts
         if: always()
         uses: actions/upload-artifact@v7
         timeout-minutes: 5
         with:
-          name: laertes-logs-${{ github.run_id }}
+          name: laertes-minibench-logs-${{ github.run_id }}
           path: logs/
           retention-days: 30
           if-no-files-found: ignore

@@ -220,9 +220,13 @@ def test_config_enforces_free_models_and_distinct_model_families() -> None:
         )
 
 
-def test_default_config_targets_market_pulse_tournament() -> None:
-    config = load_config()
-    assert config.tournament_id == "33121"
+def test_tournament_id_is_selected_by_environment_or_framework_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("bot.config.load_dotenv", lambda: None)
+    monkeypatch.delenv("TOURNAMENT_ID", raising=False)
+    assert load_config().tournament_id is None
+
+    monkeypatch.setenv("TOURNAMENT_ID", "33121")
+    assert load_config().tournament_id == "33121"
 
 
 def test_azure_model_choice_and_v1_endpoint() -> None:
